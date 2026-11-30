@@ -17,3 +17,7 @@
 .X ./DotXable.h(5)
 // CHECK: 5
 // End PR #93092
+
+.L %p/Inputs/UTF8BOM.C
+bom_value
+// CHECK: (int) 42
