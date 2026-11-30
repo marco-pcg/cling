@@ -370,7 +370,6 @@ namespace cling {
                                    size_t posOpenCurly,
                                    bool lineByLine) {
 
-    // FIXME: This will fail for Unicode BOMs (and seems really weird)
     {
       // check that it's not binary:
       std::ifstream in(filename.str().c_str(), std::ios::in | std::ios::binary);
@@ -392,7 +391,7 @@ namespace cling {
 
         unsigned printable = 0;
         for (size_t i = 0; i < readMagic; ++i)
-          if (isprint(magic[i]))
+          if (isprint(static_cast<unsigned char>(magic[i])))
             ++printable;
         if (10 * printable <  5 * readMagic) {
           // 50% printable for ASCII files should be a safe guess.
@@ -424,12 +423,22 @@ namespace cling {
     if (in.fail())
       return reportIOErr(filename, "read");
 
+    size_t contentOffset = 0;
+    if (content.size() >= 3 &&
+        static_cast<unsigned char>(content[0]) == 0xef &&
+        static_cast<unsigned char>(content[1]) == 0xbb &&
+        static_cast<unsigned char>(content[2]) == 0xbf) {
+      content[0] = content[1] = content[2] = ' ';
+      contentOffset = 3;
+    }
+
     static const char whitespace[] = " \t\r\n";
-    if (content.length() > 2 && content[0] == '#' && content[1] == '!') {
+    if (content.length() > contentOffset + 2 &&
+        content[contentOffset] == '#' && content[contentOffset + 1] == '!') {
       // Convert shebang line to comment. That's nice because it doesn't
       // change the content size, leaving posOpenCurly untouched.
-      content[0] = '/';
-      content[1] = '/';
+      content[contentOffset] = '/';
+      content[contentOffset + 1] = '/';
     }
 
     if (posOpenCurly != (size_t)-1 && !content.empty()) {
